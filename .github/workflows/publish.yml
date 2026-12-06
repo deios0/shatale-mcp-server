@@ -12,7 +12,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, deios-ci]  # GitHub-hosted jobs are billing-blocked; ccode-hub scripts/gh-runner-dispatch.py
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
 
   publish:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, deios-ci]  # GitHub-hosted jobs are billing-blocked; ccode-hub scripts/gh-runner-dispatch.py
     timeout-minutes: 5
     permissions:
       contents: read
