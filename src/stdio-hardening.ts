@@ -26,7 +26,7 @@ import type { Server } from '@modelcontextprotocol/sdk/server/index.js'
  * monkey-patching of the SDK's internal ReadBuffer / processReadBuffer, which would
  * be fragile against the SDK version range.
  *
- * Ported from the monorepo @shatale/mcp-server copy (SHAT-1447 canonicalization)
+ * Ported from the monorepo copy of this server (SHAT-1447 canonicalization)
  * so the canonical standalone gains the runtime hardening it lacked.
  */
 
