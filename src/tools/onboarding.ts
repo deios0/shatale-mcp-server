@@ -3,6 +3,7 @@ import type { ShataleClient } from '../client.js'
 import type { ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
+import { parseId } from './purchase.js'
 
 // F-003: Zod input validation schemas
 const registerUserProfileSchema = z.object({
@@ -100,8 +101,10 @@ export function createOnboardingTools(client: ShataleClient): ToolModule {
       },
 
       get_onboarding_status: async (args) => {
+        const check = parseId('session_id', args.session_id)
+        if (check.invalid) return check.invalid
         try {
-          const result = await client.getOnboardingStatus(String(args.session_id))
+          const result = await client.getOnboardingStatus(check.id)
           return jsonResult(result)
         } catch (err) {
           return errorResult(err, {

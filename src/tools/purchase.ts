@@ -37,6 +37,13 @@ const requestPurchaseSchema = z.object({
 // would otherwise hit /v1/purchases/undefined (and DELETE on cancel).
 const purchaseIdSchema = z.object({ purchase_id: z.string().min(1, 'purchase_id is required') })
 
+/** The same rule for the other tools that put an id into the request path. */
+export function parseId(field: string, value: unknown) {
+  const parsed = z.string().min(1, `${field} is required`).safeParse(value)
+  if (parsed.success) return { id: parsed.data }
+  return { invalid: textResult(`Invalid input: ${field}: ${parsed.error.issues.map(i => i.message).join(', ')}`, true) }
+}
+
 /**
  * Defense-in-depth PCI guard. The backend's purchase response embeds the raw
  * pool-card PAN + CVV under `payment.card` when a card is issued (apps/api
