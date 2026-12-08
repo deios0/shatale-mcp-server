@@ -30,9 +30,27 @@ describe('list_capabilities by key mode', () => {
   })
 
   test('a live key is reported as production without sandbox tools', async () => {
+    vi.stubEnv('SHATALE_MONEY_GO', 'go-token')
     const out = await capabilities('sk_live_x')
     expect(out).toContain('# Shatale MCP Server -- production mode')
     expect(out).not.toContain('sandbox_approve_purchase --')
+  })
+
+  test('live with money-GO says purchases are enabled and lists the money tools', async () => {
+    vi.stubEnv('SHATALE_MONEY_GO', 'go-token')
+    const out = await capabilities('sk_live_x')
+    expect(out).toContain('Real purchases enabled')
+    expect(out).toContain('request_purchase --')
+    expect(out).toContain('request_temporary_credentials --')
+  })
+
+  test.each(['', 'false', '0', 'off'])('live without money-GO (%j) does not advertise purchases', async (flag) => {
+    vi.stubEnv('SHATALE_MONEY_GO', flag)
+    const out = await capabilities('sk_live_x')
+    expect(out).not.toContain('Real purchases enabled')
+    expect(out).toContain('NOT enabled')
+    expect(out).not.toContain('request_purchase --')
+    expect(out).not.toContain('request_temporary_credentials --')
   })
 })
 

@@ -19,6 +19,11 @@ describe('request_purchase validation', () => {
     ['zero amount', { amount: 0 }, 'amount must be positive'],
     ['negative amount', { amount: -1 }, 'amount must be positive'],
     ['amount above the cap', { amount: 100_000.01 }, 'amount exceeds maximum'],
+    ['sub-cent amount', { amount: 0.001 }, 'whole number of cents'],
+    ['amount that rounds to zero cents', { amount: 1e-9 }, 'whole number of cents'],
+    ['amount just under one cent', { amount: 0.009999999 }, 'whole number of cents'],
+    ['amount a hair under one cent', { amount: 0.0099999999 }, 'whole number of cents'],
+    ['amount with a fractional cent', { amount: 10.005 }, 'whole number of cents'],
     ['two-letter currency', { currency: 'EU' }, '3-letter ISO code'],
     ['bad user_hint email', { user_hint: { email: 'nope' } }, 'user_hint.email'],
     ['bad user_hint country', { user_hint: { country: 'FRA' } }, 'user_hint.country'],
@@ -34,6 +39,12 @@ describe('request_purchase validation', () => {
     const calls = stubFetch()
     await buy({ amount: 100_000 })
     expect(calls.map((c) => c.body.amount_cents)).toEqual([10_000_000])
+  })
+
+  test.each([[19.99, 1999], [0.01, 1], [0.1 + 0.2, 30], [99_999.99, 9_999_999]])('amount %s is sent as %i cents', async (amount, cents) => {
+    const calls = stubFetch()
+    await buy({ amount })
+    expect(calls.map((c) => c.body.amount_cents)).toEqual([cents])
   })
 
   test('currency defaults to EUR when omitted', async () => {
@@ -79,6 +90,18 @@ describe('purchase error mapping', () => {
   test.each(cases)('%s: HTTP 429 surfaces as rate_limited', async (tool, input) => {
     stubFetch(429)
     expect(errorCode(await handlers[tool]({ ...input }))).toBe('rate_limited')
+  })
+})
+
+describe('purchase_id validation', () => {
+  test.each(['get_purchase_status', 'cancel_purchase'])('%s rejects a missing or empty purchase_id before any request', async (tool) => {
+    for (const a of [{}, { purchase_id: '' }, { purchase_id: undefined }, { purchase_id: 42 }]) {
+      const calls = stubFetch()
+      const r = await handlers[tool](a)
+      expect(r.isError).toBe(true)
+      expect(text(r)).toContain('purchase_id')
+      expect(calls).toHaveLength(0)
+    }
   })
 })
 

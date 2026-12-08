@@ -4,6 +4,7 @@
  * request, and uses fake keys.
  */
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, test, expect } from 'vitest'
 import { McpTestClient } from '../harness/mcpClient'
@@ -57,6 +58,7 @@ describe('startup refusals', () => {
     ['an unrecognised key prefix', { SHATALE_API_KEY: 'pk_whatever' }, 'unrecognized API key'],
     ['a look-alike API host', { SHATALE_API_URL: 'https://evilshatale.com' }, 'Untrusted API URL'],
     ['a shatale.com-prefixed foreign host', { SHATALE_API_URL: 'https://api.shatale.com.evil.test' }, 'Untrusted API URL'],
+    ['plaintext http to a shatale.com host with a key', { SHATALE_API_KEY: 'sk_sandbox_FAKE', SHATALE_API_URL: 'http://api.shatale.com' }, 'is not TLS'],
     ['live intent with a sandbox key', { SHATALE_API_KEY: 'sk_sandbox_x', SHATALE_MODE: 'live' }, 'requires a live key'],
   ])('refuses %s', (_name, env, message) => {
     const r = boot(env as Record<string, string>)
@@ -66,9 +68,34 @@ describe('startup refusals', () => {
   })
 })
 
+describe('API URL transport', () => {
+  test.each(['http://127.0.0.1:9', 'http://localhost:9', 'https://api.shatale.com'])(
+    'a key with %s is accepted',
+    (url) => {
+      const r = boot({ SHATALE_API_KEY: 'sk_sandbox_FAKE', SHATALE_API_URL: url })
+      expect(r.status).toBe(0)
+      expect(r.stderr).not.toContain('is not TLS')
+    },
+  )
+
+  test('plaintext http to a shatale.com host is fine without a key (guest sends none)', () => {
+    const r = boot({ SHATALE_API_URL: 'http://api.shatale.com' })
+    expect(r.status).toBe(0)
+    expect(r.stderr).not.toContain('is not TLS')
+  })
+})
+
 describe('resources and prompts', () => {
   const prompt = async (name: string, args: Record<string, string> = {}) =>
     withServer({}, async (c) => (await c.send('prompts/get', { name, arguments: args })).result.messages[0].content.text as string)
+
+  test('the quickstart names the package exactly as package.json does', async () => {
+    const name = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8')).name
+    const res = await withServer({}, (c) => c.send('resources/read', { uri: 'shatale://guides/quickstart' }))
+    const body = res.result.contents[0].text as string
+    expect(body.match(/^npx (\S+)$/m)![1]).toBe(name)
+    expect(body).not.toContain('@shatale/mcp-server')
+  })
 
   test('an unknown resource is an error, not empty content', async () => {
     const res = await withServer({}, (c) => c.send('resources/read', { uri: 'shatale://guides/nope' }))

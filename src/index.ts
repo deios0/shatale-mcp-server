@@ -19,6 +19,7 @@ import { createSandboxTools } from './tools/sandbox.js'
 import { createOnboardingTools } from './tools/onboarding.js'
 import { createCatalogTools } from './tools/catalog.js'
 import { createCommonTools } from './tools/common.js'
+import { isMoneyGo } from './money-go.js'
 import type { ToolDefinition, ToolHandler } from './types.js'
 import { textResult } from './types.js'
 
@@ -54,6 +55,15 @@ if (!ALLOWED_HOSTS.some(h => apiBaseUrl.hostname === h || apiBaseUrl.hostname.en
   console.error(`ERROR: Untrusted API URL: ${apiBaseUrl.hostname}. Only *.shatale.com and localhost are allowed.`)
   process.exit(1)
 }
+// Never send an API key over plaintext: require TLS unless the target is loopback.
+const isLoopback = apiBaseUrl.hostname === 'localhost' || apiBaseUrl.hostname === '127.0.0.1'
+if (apiKey && apiBaseUrl.protocol !== 'https:' && !(apiBaseUrl.protocol === 'http:' && isLoopback)) {
+  console.error(
+    `ERROR: SHATALE_API_URL (${apiBaseUrl.protocol}//${apiBaseUrl.host}) is not TLS. Refusing to send an API key ` +
+      'over plaintext: use https://, or http://localhost / http://127.0.0.1 for local development.',
+  )
+  process.exit(1)
+}
 const apiBase = apiBaseUrl.toString().replace(/\/$/, '')
 
 const isGuest = !apiKey
@@ -78,8 +88,7 @@ if (!isGuest && !isSandbox && !isLive) {
 // Affirmative-only: a bare non-empty check is a footgun (SHATALE_MONEY_GO=false
 // would ENABLE money). Treat common negatives as OFF; money is enabled only by a
 // real, non-negative token (Sergey's money-GO code).
-const moneyGoRaw = (process.env.SHATALE_MONEY_GO ?? '').trim()
-const moneyGo = moneyGoRaw !== '' && !['false', '0', 'no', 'off', 'null', 'undefined'].includes(moneyGoRaw.toLowerCase())
+const moneyGo = isMoneyGo()
 
 const client = new ShataleClient(apiBase, apiKey)
 
@@ -165,7 +174,7 @@ After signup, your sandbox API key (\`sk_sandbox_...\`) is on the dashboard. Cop
 ### 3. Connect MCP Server
 \`\`\`bash
 export SHATALE_API_KEY=sk_sandbox_your_key_here
-npx @shatale/mcp-server
+npx shatale-mcp-server
 \`\`\`
 
 ### 4. Try It

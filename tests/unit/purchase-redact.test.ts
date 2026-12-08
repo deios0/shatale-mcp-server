@@ -40,6 +40,21 @@ describe('redactPurchaseCard', () => {
     expect(JSON.stringify(out)).not.toContain('123')
   })
 
+  test('a numeric card number is redacted exactly like a string one', () => {
+    const out = redactPurchaseCard({ payment: { card: { number: 4111111111114242 } } }) as any
+    expect(JSON.stringify(out)).not.toContain('4111111111114242')
+    expect(out.payment.card.number).toBeUndefined()
+    expect(out.payment.card.last4).toBe('4242')
+  })
+
+  test('a numeric card number beyond double precision is dropped without a wrong last4', () => {
+    // What JSON.parse yields for a 19-digit PAN: the trailing digits are already lost.
+    const parsed = JSON.parse('{"payment":{"card":{"number":4000000000000000123}}}')
+    const out = redactPurchaseCard(parsed) as any
+    expect(out.payment.card.number).toBeUndefined()
+    expect(out.payment.card.last4).toBeUndefined()
+  })
+
   test('preserves constraints and top-level fields', () => {
     const out = redactPurchaseCard(withCard) as any
     expect(out.purchase_id).toBe('p_1')

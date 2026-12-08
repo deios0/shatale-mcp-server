@@ -5,11 +5,23 @@ import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
 
 // F-003: Zod input validation schemas
+// The allowance is a few ulps, relative to the value: it absorbs float noise
+// (19.99 * 100 = 1998.9999999999998) but no decimal a caller would write.
+function isWholeCents(amount: number): boolean {
+  const cents = Math.round(amount * 100)
+  return cents >= 1 && Math.abs(amount * 100 - cents) <= cents * 4 * Number.EPSILON
+}
+
 const requestPurchaseSchema = z.object({
   publisher_user_id: z.string().min(1, 'publisher_user_id is required'),
   agent_id: z.string().min(1, 'agent_id is required'),
   merchant: z.string().min(1, 'merchant is required'),
-  amount: z.number().positive('amount must be positive').max(100_000, 'amount exceeds maximum (100,000)'),
+  amount: z
+    .number()
+    .positive('amount must be positive')
+    .max(100_000, 'amount exceeds maximum (100,000)')
+    // The wire carries integer cents; reject e.g. 0.001 (would be sent as 0) rather than round silently.
+    .refine(isWholeCents, 'amount must be a whole number of cents (at most 2 decimal places)'),
   currency: z.string().length(3, 'currency must be a 3-letter ISO code').default('EUR'),
   description: z.string().min(1, 'description is required'),
   user_hint: z.object({
@@ -20,6 +32,10 @@ const requestPurchaseSchema = z.object({
   }).optional(),
   idempotency_key: z.string().optional(),
 })
+
+// purchase_id is interpolated into the request path: a missing/empty/non-string id
+// would otherwise hit /v1/purchases/undefined (and DELETE on cancel).
+const purchaseIdSchema = z.object({ purchase_id: z.string().min(1, 'purchase_id is required') })
 
 /**
  * Defense-in-depth PCI guard. The backend's purchase response embeds the raw
@@ -36,12 +52,15 @@ export function redactPurchaseCard(result: unknown): unknown {
   const payment = r.payment as Record<string, unknown> | undefined
   const card = payment?.card as Record<string, unknown> | undefined
   if (!card) return result
-  const number = typeof card.number === 'string' ? card.number : undefined
+  // A backend may send the PAN as a JSON number; redact it exactly like a string.
+  const rawNumber = card.number
+  // An unsafe integer has already lost its trailing digits, so it gets no last4.
+  const number =
+    typeof rawNumber === 'string' || Number.isSafeInteger(rawNumber) ? String(rawNumber) : undefined
   const redactedCard: Record<string, unknown> = { ...card }
-  if (number) {
-    redactedCard.last4 = number.slice(-4)
-    delete redactedCard.number
-  }
+  if (number) redactedCard.last4 = number.slice(-4)
+  // Never keep a PAN under `number`, whatever its type.
+  delete redactedCard.number
   if ('cvv' in redactedCard) delete redactedCard.cvv
   redactedCard._note =
     'Raw PAN/CVV are withheld from the agent context (PCI). Retrieve the card out-of-band ' +
@@ -198,8 +217,12 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       },
 
       get_purchase_status: async (args) => {
+        const idCheck = purchaseIdSchema.safeParse(args)
+        if (!idCheck.success) {
+          return textResult(`Invalid input: ${idCheck.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ')}`, true)
+        }
         try {
-          const result = await client.getPurchaseStatus(String(args.purchase_id))
+          const result = await client.getPurchaseStatus(idCheck.data.purchase_id)
           // PCI: GET /v1/purchases/{id} advances the state machine and can itself
           // issue a card (legacy issueCard path returns the raw PAN inline), so
           // redact here too — never surface a raw PAN/CVV into the agent context.
@@ -214,9 +237,13 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       },
 
       cancel_purchase: async (args) => {
+        const idCheck = purchaseIdSchema.safeParse(args)
+        if (!idCheck.success) {
+          return textResult(`Invalid input: ${idCheck.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ')}`, true)
+        }
         try {
           const result = await client.cancelPurchase(
-            String(args.purchase_id),
+            idCheck.data.purchase_id,
             args.reason ? String(args.reason) : undefined,
           )
           // Belt-and-braces: cancel's response also carries the payment block.
