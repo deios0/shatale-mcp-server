@@ -15,7 +15,7 @@ const requestPurchaseSchema = z.object({
     .max(100_000, 'amount exceeds maximum (100,000)')
     // The wire carries integer cents; reject e.g. 0.001 (would be sent as 0) rather than round silently.
     // Tolerance absorbs float noise such as 19.99 * 100 = 1998.9999999999998.
-    .refine((n) => Math.round(n * 100) >= 1 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'amount must be a whole number of cents (at most 2 decimal places)'),
+    .refine((n) => Math.round(n * 100) >= 1 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-8, 'amount must be a whole number of cents (at most 2 decimal places)'),
   currency: z.string().length(3, 'currency must be a 3-letter ISO code').default('EUR'),
   description: z.string().min(1, 'description is required'),
   user_hint: z.object({
@@ -48,8 +48,9 @@ export function redactPurchaseCard(result: unknown): unknown {
   if (!card) return result
   // A backend may send the PAN as a JSON number; redact it exactly like a string.
   const rawNumber = card.number
+  // An unsafe integer has already lost its trailing digits, so it gets no last4.
   const number =
-    typeof rawNumber === 'string' || typeof rawNumber === 'number' ? String(rawNumber) : undefined
+    typeof rawNumber === 'string' || Number.isSafeInteger(rawNumber) ? String(rawNumber) : undefined
   const redactedCard: Record<string, unknown> = { ...card }
   if (number) redactedCard.last4 = number.slice(-4)
   // Never keep a PAN under `number`, whatever its type.

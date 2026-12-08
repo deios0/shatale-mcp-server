@@ -21,6 +21,7 @@ describe('request_purchase validation', () => {
     ['amount above the cap', { amount: 100_000.01 }, 'amount exceeds maximum'],
     ['sub-cent amount', { amount: 0.001 }, 'whole number of cents'],
     ['amount that rounds to zero cents', { amount: 1e-9 }, 'whole number of cents'],
+    ['amount just under one cent', { amount: 0.009999999 }, 'whole number of cents'],
     ['amount with a fractional cent', { amount: 10.005 }, 'whole number of cents'],
     ['two-letter currency', { currency: 'EU' }, '3-letter ISO code'],
     ['bad user_hint email', { user_hint: { email: 'nope' } }, 'user_hint.email'],
@@ -39,7 +40,7 @@ describe('request_purchase validation', () => {
     expect(calls.map((c) => c.body.amount_cents)).toEqual([10_000_000])
   })
 
-  test.each([[19.99, 1999], [0.01, 1], [0.1 + 0.2, 30]])('amount %s is sent as %i cents', async (amount, cents) => {
+  test.each([[19.99, 1999], [0.01, 1], [0.1 + 0.2, 30], [99_999.99, 9_999_999]])('amount %s is sent as %i cents', async (amount, cents) => {
     const calls = stubFetch()
     await buy({ amount })
     expect(calls.map((c) => c.body.amount_cents)).toEqual([cents])
