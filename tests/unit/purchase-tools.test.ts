@@ -22,6 +22,7 @@ describe('request_purchase validation', () => {
     ['sub-cent amount', { amount: 0.001 }, 'whole number of cents'],
     ['amount that rounds to zero cents', { amount: 1e-9 }, 'whole number of cents'],
     ['amount just under one cent', { amount: 0.009999999 }, 'whole number of cents'],
+    ['amount a hair under one cent', { amount: 0.0099999999 }, 'whole number of cents'],
     ['amount with a fractional cent', { amount: 10.005 }, 'whole number of cents'],
     ['two-letter currency', { currency: 'EU' }, '3-letter ISO code'],
     ['bad user_hint email', { user_hint: { email: 'nope' } }, 'user_hint.email'],

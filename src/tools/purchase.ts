@@ -5,6 +5,13 @@ import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
 
 // F-003: Zod input validation schemas
+// The allowance is a few ulps, relative to the value: it absorbs float noise
+// (19.99 * 100 = 1998.9999999999998) but no decimal a caller would write.
+function isWholeCents(amount: number): boolean {
+  const cents = Math.round(amount * 100)
+  return cents >= 1 && Math.abs(amount * 100 - cents) <= cents * 4 * Number.EPSILON
+}
+
 const requestPurchaseSchema = z.object({
   publisher_user_id: z.string().min(1, 'publisher_user_id is required'),
   agent_id: z.string().min(1, 'agent_id is required'),
@@ -14,8 +21,7 @@ const requestPurchaseSchema = z.object({
     .positive('amount must be positive')
     .max(100_000, 'amount exceeds maximum (100,000)')
     // The wire carries integer cents; reject e.g. 0.001 (would be sent as 0) rather than round silently.
-    // Tolerance absorbs float noise such as 19.99 * 100 = 1998.9999999999998.
-    .refine((n) => Math.round(n * 100) >= 1 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-8, 'amount must be a whole number of cents (at most 2 decimal places)'),
+    .refine(isWholeCents, 'amount must be a whole number of cents (at most 2 decimal places)'),
   currency: z.string().length(3, 'currency must be a 3-letter ISO code').default('EUR'),
   description: z.string().min(1, 'description is required'),
   user_hint: z.object({
