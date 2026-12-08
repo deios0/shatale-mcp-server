@@ -1,6 +1,8 @@
 import { describe, test, expect, afterEach, vi } from 'vitest'
 import { ShataleClient } from '../../src/client.js'
 import { createCommonTools } from '../../src/tools/common.js'
+import { buildToolRegistry } from '../../src/registry.js'
+import { isMoneyGo } from '../../src/money-go.js'
 import { stubFetch, text } from '../harness/stubFetch.js'
 
 const client = new ShataleClient('http://mock', '')
@@ -12,7 +14,10 @@ afterEach(() => {
 
 async function capabilities(key: string): Promise<string> {
   vi.stubEnv('SHATALE_API_KEY', key)
-  return text(await createCommonTools(client).handlers.list_capabilities({}))
+  const isGuest = !key
+  const isLive = key.startsWith('sk_live_')
+  const flags = { isGuest, isLive, isSandbox: !isGuest && !isLive, moneyGo: isMoneyGo() }
+  return text(await buildToolRegistry(client, flags).handlers.list_capabilities({}))
 }
 
 describe('list_capabilities by key mode', () => {
@@ -54,10 +59,12 @@ describe('list_capabilities by key mode', () => {
   })
 })
 
+const commonTools = () => createCommonTools(client, () => [])
+
 describe('list_mcc_codes built-in fallback', () => {
   const codes = async (query?: string) => {
     stubFetch(503)
-    const out = JSON.parse(text(await createCommonTools(client).handlers.list_mcc_codes({ query })))
+    const out = JSON.parse(text(await commonTools().handlers.list_mcc_codes({ query })))
     expect(out.source).toBe('built-in')
     return out.codes.map((c: { code: number }) => c.code)
   }
@@ -80,7 +87,7 @@ describe('list_mcc_codes built-in fallback', () => {
 
   test('the query is URL-encoded on the upstream request', async () => {
     const calls = stubFetch()
-    await createCommonTools(client).handlers.list_mcc_codes({ query: 'a&b' })
+    await commonTools().handlers.list_mcc_codes({ query: 'a&b' })
     expect(calls[0].url).toBe('http://mock/v1/mcc-codes?q=a%26b')
   })
 })

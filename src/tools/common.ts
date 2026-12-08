@@ -1,9 +1,9 @@
 import type { ShataleClient } from '../client.js'
-import type { ToolModule } from '../types.js'
+import type { ToolDefinition, ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { isMoneyGo } from '../money-go.js'
 
-export function createCommonTools(client: ShataleClient): ToolModule {
+export function createCommonTools(client: ShataleClient, getTools: () => ToolDefinition[]): ToolModule {
   const apiKey = process.env.SHATALE_API_KEY ?? ''
   const isGuest = !apiKey
   const isSandbox = apiKey.startsWith('sh_test_') || apiKey.startsWith('sk_test_') || apiKey.startsWith('sk_sandbox_')
@@ -36,7 +36,7 @@ export function createCommonTools(client: ShataleClient): ToolModule {
       },
     ],
     handlers: {
-      list_capabilities: async () => handleListCapabilities(mode, isMoneyGo()),
+      list_capabilities: async () => handleListCapabilities(mode, isMoneyGo(), getTools()),
 
       list_mcc_codes: async (args) => {
         try {
@@ -52,36 +52,7 @@ export function createCommonTools(client: ShataleClient): ToolModule {
   }
 }
 
-function handleListCapabilities(mode: string, moneyGo: boolean) {
-  const guestTools = [
-    'explain_shatale -- Learn about Shatale',
-    'simulate_purchase_flow -- Walk through a purchase scenario',
-    'generate_policy_template -- Generate a spending policy',
-  ]
-
-  const commonTools = [
-    'list_capabilities -- This tool',
-    'list_mcc_codes -- Search MCC codes',
-  ]
-
-  const purchaseTools = [
-    'request_purchase -- Execute a purchase',
-    'get_purchase_status -- Check purchase status',
-    'cancel_purchase -- Cancel a pending purchase',
-  ]
-
-  const credentialTools = [
-    'request_temporary_credentials -- Get short-lived card credentials',
-    'get_credential_status -- Check credential request status',
-  ]
-
-  const sandboxTools = [
-    'sandbox_simulate_authorization -- Run the policy engine (side-effect-free: no ledger, no money)',
-    'sandbox_complete_onboarding -- Skip onboarding for a test user',
-    'sandbox_approve_purchase -- Approve a sandbox purchase pending approval',
-  ]
-
-  let tools = [...guestTools, ...commonTools]
+function handleListCapabilities(mode: string, moneyGo: boolean, tools: ToolDefinition[]) {
   let description = ''
 
   switch (mode) {
@@ -92,20 +63,17 @@ function handleListCapabilities(mode: string, moneyGo: boolean) {
       description =
         'Sandbox mode -- using a sandbox API key. request_purchase is disabled here ' +
         '(it is not sandbox-gated on the backend); use sandbox_simulate_authorization instead.'
-      tools = [...tools, ...purchaseTools, ...credentialTools, ...sandboxTools]
       break
     case 'production':
-      if (moneyGo) {
-        description = 'Production mode -- using live API key. Real purchases enabled.'
-        tools = [...tools, ...purchaseTools, ...credentialTools]
-      } else {
-        // Mirrors index.ts: live without money-GO registers no purchase/credential tools.
-        description =
-          'Production mode -- using live API key. Real purchases are NOT enabled: ' +
+      description = moneyGo
+        ? 'Production mode -- using live API key. Real purchases enabled.'
+        : 'Production mode -- using live API key. Real purchases are NOT enabled: ' +
           'SHATALE_MONEY_GO is not set, so purchase and credential tools are not registered.'
-      }
       break
   }
+
+  // One line per registered tool: its name and the first sentence of its description.
+  const lines = tools.map((t) => `- ${t.name} -- ${t.description.replace(/^Entry point\. /, '').split(/(?<=\.)\s+(?=[A-Z])/)[0]}`)
 
   return textResult(`# Shatale MCP Server -- ${mode} mode
 
@@ -113,5 +81,5 @@ ${description}
 
 ## Available tools
 
-${tools.map((t) => `- ${t}`).join('\n')}`)
+${lines.join('\n')}`)
 }

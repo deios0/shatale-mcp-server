@@ -12,15 +12,8 @@ import {
 import { ShataleClient } from './client.js'
 import { installStdioErrorHandling } from './stdio-hardening.js'
 import { VERSION } from './version.js'
-import { createGuestTools } from './tools/guest.js'
-import { createPurchaseTools } from './tools/purchase.js'
-import { createCredentialTools } from './tools/credentials.js'
-import { createSandboxTools } from './tools/sandbox.js'
-import { createOnboardingTools } from './tools/onboarding.js'
-import { createCatalogTools } from './tools/catalog.js'
-import { createCommonTools } from './tools/common.js'
+import { buildToolRegistry } from './registry.js'
 import { isMoneyGo } from './money-go.js'
-import type { ToolDefinition, ToolHandler } from './types.js'
 import { textResult } from './types.js'
 
 const apiKey = process.env.SHATALE_API_KEY ?? ''
@@ -92,48 +85,7 @@ const moneyGo = isMoneyGo()
 
 const client = new ShataleClient(apiBase, apiKey)
 
-// Collect all tool definitions and handlers
-const allTools: ToolDefinition[] = []
-const allHandlers: Record<string, ToolHandler> = {}
-
-function registerModule(mod: { tools: ToolDefinition[]; handlers: Record<string, ToolHandler> }) {
-  allTools.push(...mod.tools)
-  Object.assign(allHandlers, mod.handlers)
-}
-
-// Always register guest + common + catalog tools.
-// explain_shatale reports the live tool list, so getToolNames is lazy — it reads
-// allTools at call time, after every module below has registered.
-registerModule(
-  createGuestTools({
-    isGuest,
-    isSandbox,
-    isLive,
-    moneyEnabled: moneyGo,
-    getToolNames: () => allTools.map((t) => t.name),
-  }),
-)
-registerModule(createCommonTools(client))
-registerModule(createCatalogTools(client))
-
-// Register authenticated tools once a key is present.
-if (!isGuest) {
-  // Onboarding moves no money and touches no PAN — available in demo and live.
-  registerModule(createOnboardingTools(client))
-
-  if (isSandbox) {
-    // Demo: request_purchase is registered but client-blocked (steers to the
-    // side-effect-free simulator); sandbox lifecycle helpers are live.
-    registerModule(createPurchaseTools(client, { isSandbox: true }))
-    registerModule(createCredentialTools(client))
-    registerModule(createSandboxTools(client))
-  } else if (isLive && moneyGo) {
-    // Live + explicit money-GO: real purchase/credentials. Without money-GO,
-    // live mode is onboarding-only (can drive registration, cannot move money).
-    registerModule(createPurchaseTools(client, { isSandbox: false }))
-    registerModule(createCredentialTools(client))
-  }
-}
+const { tools: allTools, handlers: allHandlers } = buildToolRegistry(client, { isGuest, isSandbox, isLive, moneyGo })
 
 // ── Resources ──────────────────────────────────────────────────────────
 const resources = [

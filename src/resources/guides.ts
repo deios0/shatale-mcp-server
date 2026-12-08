@@ -29,7 +29,7 @@ After signup, your sandbox API key (\`sk_sandbox_...\`) is on the dashboard. Cop
 ### 3. Connect MCP Server
 \`\`\`bash
 export SHATALE_API_KEY=sk_sandbox_your_key_here
-npx @shatale/mcp-server
+npx shatale-mcp-server
 \`\`\`
 
 ### 4. Try It

@@ -3,6 +3,7 @@ import type { ShataleClient } from '../client.js'
 import type { ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
+import { parseId } from './purchase.js'
 
 // F-003: Zod input validation schemas
 const requestCredentialsSchema = z.object({
@@ -89,8 +90,10 @@ export function createCredentialTools(client: ShataleClient): ToolModule {
       },
 
       get_credential_status: async (args) => {
+        const check = parseId('credential_request_id', args.credential_request_id)
+        if (check.invalid) return check.invalid
         try {
-          const result = await client.getCredentialStatus(String(args.credential_request_id))
+          const result = await client.getCredentialStatus(check.id)
           return jsonResult(result)
         } catch (err) {
           return errorResult(err, {

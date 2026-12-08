@@ -3,6 +3,7 @@ import type { ShataleClient } from '../client.js'
 import type { ToolDefinition, ToolHandler, ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
 import { errorResult } from '../errors.js'
+import { parseId } from './purchase.js'
 
 // F-003: Zod input validation schemas
 const simulateAuthorizationSchema = z.object({
@@ -123,9 +124,10 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
   }
 
   const approvePurchase: ToolHandler = async (args) => {
-    const purchaseId = String(args.purchase_id ?? args.request_id ?? '')
+    const check = parseId('purchase_id', args.purchase_id ?? args.request_id)
+    if (check.invalid) return check.invalid
     try {
-      const result = await client.sandboxApprovePurchase(purchaseId)
+      const result = await client.sandboxApprovePurchase(check.id)
       return jsonResult(result)
     } catch (err) {
       return errorResult(err, {
@@ -140,8 +142,10 @@ export function createSandboxTools(client: ShataleClient): ToolModule {
     sandbox_simulate_authorization: simulateAuthorization,
 
     sandbox_complete_onboarding: async (args) => {
+      const check = parseId('user_id', args.user_id)
+      if (check.invalid) return check.invalid
       try {
-        const result = await client.sandboxCompleteOnboarding(String(args.user_id))
+        const result = await client.sandboxCompleteOnboarding(check.id)
         return jsonResult(result)
       } catch (err) {
         return errorResult(err, {
