@@ -90,6 +90,18 @@ describe('purchase error mapping', () => {
   })
 })
 
+describe('purchase_id validation', () => {
+  test.each(['get_purchase_status', 'cancel_purchase'])('%s rejects a missing or empty purchase_id before any request', async (tool) => {
+    for (const a of [{}, { purchase_id: '' }, { purchase_id: undefined }, { purchase_id: 42 }]) {
+      const calls = stubFetch()
+      const r = await handlers[tool](a)
+      expect(r.isError).toBe(true)
+      expect(text(r)).toContain('purchase_id')
+      expect(calls).toHaveLength(0)
+    }
+  })
+})
+
 describe('cancel_purchase wire request', () => {
   test('forwards the reason on DELETE with an encoded id', async () => {
     const calls = stubFetch()

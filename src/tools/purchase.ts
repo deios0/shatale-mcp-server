@@ -27,6 +27,10 @@ const requestPurchaseSchema = z.object({
   idempotency_key: z.string().optional(),
 })
 
+// purchase_id is interpolated into the request path: a missing/empty/non-string id
+// would otherwise hit /v1/purchases/undefined (and DELETE on cancel).
+const purchaseIdSchema = z.object({ purchase_id: z.string().min(1, 'purchase_id is required') })
+
 /**
  * Defense-in-depth PCI guard. The backend's purchase response embeds the raw
  * pool-card PAN + CVV under `payment.card` when a card is issued (apps/api
@@ -206,8 +210,12 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       },
 
       get_purchase_status: async (args) => {
+        const idCheck = purchaseIdSchema.safeParse(args)
+        if (!idCheck.success) {
+          return textResult(`Invalid input: ${idCheck.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ')}`, true)
+        }
         try {
-          const result = await client.getPurchaseStatus(String(args.purchase_id))
+          const result = await client.getPurchaseStatus(idCheck.data.purchase_id)
           // PCI: GET /v1/purchases/{id} advances the state machine and can itself
           // issue a card (legacy issueCard path returns the raw PAN inline), so
           // redact here too — never surface a raw PAN/CVV into the agent context.
@@ -222,9 +230,13 @@ export function createPurchaseTools(client: ShataleClient, options: PurchaseTool
       },
 
       cancel_purchase: async (args) => {
+        const idCheck = purchaseIdSchema.safeParse(args)
+        if (!idCheck.success) {
+          return textResult(`Invalid input: ${idCheck.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ')}`, true)
+        }
         try {
           const result = await client.cancelPurchase(
-            String(args.purchase_id),
+            idCheck.data.purchase_id,
             args.reason ? String(args.reason) : undefined,
           )
           // Belt-and-braces: cancel's response also carries the payment block.

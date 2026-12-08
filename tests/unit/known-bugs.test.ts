@@ -23,12 +23,6 @@ afterEach(() => {
 })
 
 describe('known bugs', () => {
-  test.fails('BUG-4: a missing purchase_id is requested as the literal "undefined"', async () => {
-    const calls = stubFetch()
-    await handlers.get_purchase_status({})
-    expect(calls).toHaveLength(0)
-  })
-
   test.fails('BUG-5: the 30s timeout stops covering the request once headers arrive', async () => {
     vi.useFakeTimers()
     let signal!: AbortSignal
