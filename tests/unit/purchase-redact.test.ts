@@ -40,6 +40,13 @@ describe('redactPurchaseCard', () => {
     expect(JSON.stringify(out)).not.toContain('123')
   })
 
+  test('a numeric card number is redacted exactly like a string one', () => {
+    const out = redactPurchaseCard({ payment: { card: { number: 4111111111114242 } } }) as any
+    expect(JSON.stringify(out)).not.toContain('4111111111114242')
+    expect(out.payment.card.number).toBeUndefined()
+    expect(out.payment.card.last4).toBe('4242')
+  })
+
   test('preserves constraints and top-level fields', () => {
     const out = redactPurchaseCard(withCard) as any
     expect(out.purchase_id).toBe('p_1')

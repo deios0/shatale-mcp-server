@@ -23,11 +23,6 @@ afterEach(() => {
 })
 
 describe('known bugs', () => {
-  test.fails('BUG-1: a numeric card number is not redacted', () => {
-    const out = redactPurchaseCard({ payment: { card: { number: 4111111111114242 } } })
-    expect(JSON.stringify(out)).not.toContain('4111111111114242')
-  })
-
   test.fails('BUG-2: live mode without money-GO advertises purchases it did not register', async () => {
     vi.stubEnv('SHATALE_API_KEY', 'sk_live_x')
     vi.stubEnv('SHATALE_MONEY_GO', '')

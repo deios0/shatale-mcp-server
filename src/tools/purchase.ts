@@ -36,12 +36,14 @@ export function redactPurchaseCard(result: unknown): unknown {
   const payment = r.payment as Record<string, unknown> | undefined
   const card = payment?.card as Record<string, unknown> | undefined
   if (!card) return result
-  const number = typeof card.number === 'string' ? card.number : undefined
+  // A backend may send the PAN as a JSON number; redact it exactly like a string.
+  const rawNumber = card.number
+  const number =
+    typeof rawNumber === 'string' || typeof rawNumber === 'number' ? String(rawNumber) : undefined
   const redactedCard: Record<string, unknown> = { ...card }
-  if (number) {
-    redactedCard.last4 = number.slice(-4)
-    delete redactedCard.number
-  }
+  if (number) redactedCard.last4 = number.slice(-4)
+  // Never keep a PAN under `number`, whatever its type.
+  delete redactedCard.number
   if ('cvv' in redactedCard) delete redactedCard.cvv
   redactedCard._note =
     'Raw PAN/CVV are withheld from the agent context (PCI). Retrieve the card out-of-band ' +
