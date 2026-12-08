@@ -23,13 +23,6 @@ afterEach(() => {
 })
 
 describe('known bugs', () => {
-  test.fails('BUG-2: live mode without money-GO advertises purchases it did not register', async () => {
-    vi.stubEnv('SHATALE_API_KEY', 'sk_live_x')
-    vi.stubEnv('SHATALE_MONEY_GO', '')
-    const out = text(await createCommonTools(client).handlers.list_capabilities({}))
-    expect(out).not.toContain('Real purchases enabled')
-  })
-
   test.fails('BUG-3: a sub-cent amount is sent as a zero-cent purchase', async () => {
     const calls = stubFetch()
     await handlers.request_purchase({

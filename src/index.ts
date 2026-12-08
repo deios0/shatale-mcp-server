@@ -19,6 +19,7 @@ import { createSandboxTools } from './tools/sandbox.js'
 import { createOnboardingTools } from './tools/onboarding.js'
 import { createCatalogTools } from './tools/catalog.js'
 import { createCommonTools } from './tools/common.js'
+import { isMoneyGo } from './money-go.js'
 import type { ToolDefinition, ToolHandler } from './types.js'
 import { textResult } from './types.js'
 
@@ -78,8 +79,7 @@ if (!isGuest && !isSandbox && !isLive) {
 // Affirmative-only: a bare non-empty check is a footgun (SHATALE_MONEY_GO=false
 // would ENABLE money). Treat common negatives as OFF; money is enabled only by a
 // real, non-negative token (Sergey's money-GO code).
-const moneyGoRaw = (process.env.SHATALE_MONEY_GO ?? '').trim()
-const moneyGo = moneyGoRaw !== '' && !['false', '0', 'no', 'off', 'null', 'undefined'].includes(moneyGoRaw.toLowerCase())
+const moneyGo = isMoneyGo()
 
 const client = new ShataleClient(apiBase, apiKey)
 

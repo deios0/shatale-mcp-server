@@ -1,6 +1,7 @@
 import type { ShataleClient } from '../client.js'
 import type { ToolModule } from '../types.js'
 import { jsonResult, textResult } from '../types.js'
+import { isMoneyGo } from '../money-go.js'
 
 export function createCommonTools(client: ShataleClient): ToolModule {
   const apiKey = process.env.SHATALE_API_KEY ?? ''
@@ -35,7 +36,7 @@ export function createCommonTools(client: ShataleClient): ToolModule {
       },
     ],
     handlers: {
-      list_capabilities: async () => handleListCapabilities(mode),
+      list_capabilities: async () => handleListCapabilities(mode, isMoneyGo()),
 
       list_mcc_codes: async (args) => {
         try {
@@ -51,7 +52,7 @@ export function createCommonTools(client: ShataleClient): ToolModule {
   }
 }
 
-function handleListCapabilities(mode: string) {
+function handleListCapabilities(mode: string, moneyGo: boolean) {
   const guestTools = [
     'explain_shatale -- Learn about Shatale',
     'simulate_purchase_flow -- Walk through a purchase scenario',
@@ -94,8 +95,15 @@ function handleListCapabilities(mode: string) {
       tools = [...tools, ...purchaseTools, ...credentialTools, ...sandboxTools]
       break
     case 'production':
-      description = 'Production mode -- using live API key. Real purchases enabled.'
-      tools = [...tools, ...purchaseTools, ...credentialTools]
+      if (moneyGo) {
+        description = 'Production mode -- using live API key. Real purchases enabled.'
+        tools = [...tools, ...purchaseTools, ...credentialTools]
+      } else {
+        // Mirrors index.ts: live without money-GO registers no purchase/credential tools.
+        description =
+          'Production mode -- using live API key. Real purchases are NOT enabled: ' +
+          'SHATALE_MONEY_GO is not set, so purchase and credential tools are not registered.'
+      }
       break
   }
 
