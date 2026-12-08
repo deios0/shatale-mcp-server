@@ -8,6 +8,9 @@ on:
 
 jobs:
   sandbox-tests:
+    # Forks have no SHATALE_TEST_KEY, so the suite can only fail there.
+    # To opt in, set repo variable SHATALE_SANDBOX=1 together with the secret.
+    if: github.repository == 'Shatale-SASU/shatale-mcp-server' || vars.SHATALE_SANDBOX == '1'
     runs-on: [self-hosted, deios-ci]  # GitHub-hosted jobs are billing-blocked; ccode-hub scripts/gh-runner-dispatch.py
     timeout-minutes: 10
     steps:
