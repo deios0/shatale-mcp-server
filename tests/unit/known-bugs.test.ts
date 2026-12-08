@@ -23,18 +23,6 @@ afterEach(() => {
 })
 
 describe('known bugs', () => {
-  test.fails('BUG-5: the 30s timeout stops covering the request once headers arrive', async () => {
-    vi.useFakeTimers()
-    let signal!: AbortSignal
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-      signal = init.signal!
-      return { ok: true, json: () => new Promise(() => {}) }
-    })
-    void client.getPurchaseStatus('p')
-    await vi.advanceTimersByTimeAsync(31_000)
-    expect(signal.aborted).toBe(true)
-  })
-
   test.fails('BUG-6: plaintext http to a shatale.com host is accepted with a key', () => {
     const r = spawnSync('node', [resolve(root, 'dist/index.js')], {
       env: { ...process.env, SHATALE_API_KEY: 'sk_sandbox_FAKE', SHATALE_MODE: '', SHATALE_API_URL: 'http://api.shatale.com' },

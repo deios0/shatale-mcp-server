@@ -94,7 +94,9 @@ export class ShataleClient {
         throw mapHttpError(res.status, method, path)
       }
 
-      return res.json()
+      // `await` keeps the abort timer armed until the body is consumed; a bare
+      // `return res.json()` would run `finally` (clearTimeout) as soon as headers arrive.
+      return await res.json()
     } finally {
       clearTimeout(timeout)
     }
