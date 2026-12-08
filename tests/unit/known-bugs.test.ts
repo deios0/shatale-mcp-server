@@ -23,14 +23,6 @@ afterEach(() => {
 })
 
 describe('known bugs', () => {
-  test.fails('BUG-3: a sub-cent amount is sent as a zero-cent purchase', async () => {
-    const calls = stubFetch()
-    await handlers.request_purchase({
-      publisher_user_id: 'u', agent_id: 'a', merchant: 'm', amount: 0.001, currency: 'EUR', description: 'd',
-    })
-    expect(calls).toHaveLength(0)
-  })
-
   test.fails('BUG-4: a missing purchase_id is requested as the literal "undefined"', async () => {
     const calls = stubFetch()
     await handlers.get_purchase_status({})

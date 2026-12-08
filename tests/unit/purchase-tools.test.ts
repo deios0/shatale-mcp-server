@@ -19,6 +19,8 @@ describe('request_purchase validation', () => {
     ['zero amount', { amount: 0 }, 'amount must be positive'],
     ['negative amount', { amount: -1 }, 'amount must be positive'],
     ['amount above the cap', { amount: 100_000.01 }, 'amount exceeds maximum'],
+    ['sub-cent amount', { amount: 0.001 }, 'whole number of cents'],
+    ['amount with a fractional cent', { amount: 10.005 }, 'whole number of cents'],
     ['two-letter currency', { currency: 'EU' }, '3-letter ISO code'],
     ['bad user_hint email', { user_hint: { email: 'nope' } }, 'user_hint.email'],
     ['bad user_hint country', { user_hint: { country: 'FRA' } }, 'user_hint.country'],
@@ -34,6 +36,12 @@ describe('request_purchase validation', () => {
     const calls = stubFetch()
     await buy({ amount: 100_000 })
     expect(calls.map((c) => c.body.amount_cents)).toEqual([10_000_000])
+  })
+
+  test.each([[19.99, 1999], [0.01, 1], [0.1 + 0.2, 30]])('amount %s is sent as %i cents', async (amount, cents) => {
+    const calls = stubFetch()
+    await buy({ amount })
+    expect(calls.map((c) => c.body.amount_cents)).toEqual([cents])
   })
 
   test('currency defaults to EUR when omitted', async () => {
