@@ -20,6 +20,7 @@ describe('request_purchase validation', () => {
     ['negative amount', { amount: -1 }, 'amount must be positive'],
     ['amount above the cap', { amount: 100_000.01 }, 'amount exceeds maximum'],
     ['sub-cent amount', { amount: 0.001 }, 'whole number of cents'],
+    ['amount that rounds to zero cents', { amount: 1e-9 }, 'whole number of cents'],
     ['amount with a fractional cent', { amount: 10.005 }, 'whole number of cents'],
     ['two-letter currency', { currency: 'EU' }, '3-letter ISO code'],
     ['bad user_hint email', { user_hint: { email: 'nope' } }, 'user_hint.email'],
