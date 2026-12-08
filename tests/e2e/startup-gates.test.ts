@@ -57,12 +57,30 @@ describe('startup refusals', () => {
     ['an unrecognised key prefix', { SHATALE_API_KEY: 'pk_whatever' }, 'unrecognized API key'],
     ['a look-alike API host', { SHATALE_API_URL: 'https://evilshatale.com' }, 'Untrusted API URL'],
     ['a shatale.com-prefixed foreign host', { SHATALE_API_URL: 'https://api.shatale.com.evil.test' }, 'Untrusted API URL'],
+    ['plaintext http to a shatale.com host with a key', { SHATALE_API_KEY: 'sk_sandbox_FAKE', SHATALE_API_URL: 'http://api.shatale.com' }, 'is not TLS'],
     ['live intent with a sandbox key', { SHATALE_API_KEY: 'sk_sandbox_x', SHATALE_MODE: 'live' }, 'requires a live key'],
   ])('refuses %s', (_name, env, message) => {
     const r = boot(env as Record<string, string>)
     expect(r.status).toBe(1)
     expect(r.stderr).toContain(message)
     expect(r.stderr).not.toContain('server started')
+  })
+})
+
+describe('API URL transport', () => {
+  test.each(['http://127.0.0.1:9', 'http://localhost:9', 'https://api.shatale.com'])(
+    'a key with %s is accepted',
+    (url) => {
+      const r = boot({ SHATALE_API_KEY: 'sk_sandbox_FAKE', SHATALE_API_URL: url })
+      expect(r.status).toBe(0)
+      expect(r.stderr).not.toContain('is not TLS')
+    },
+  )
+
+  test('plaintext http to a shatale.com host is fine without a key (guest sends none)', () => {
+    const r = boot({ SHATALE_API_URL: 'http://api.shatale.com' })
+    expect(r.status).toBe(0)
+    expect(r.stderr).not.toContain('is not TLS')
   })
 })
 

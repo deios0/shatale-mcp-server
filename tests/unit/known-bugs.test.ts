@@ -23,16 +23,6 @@ afterEach(() => {
 })
 
 describe('known bugs', () => {
-  test.fails('BUG-6: plaintext http to a shatale.com host is accepted with a key', () => {
-    const r = spawnSync('node', [resolve(root, 'dist/index.js')], {
-      env: { ...process.env, SHATALE_API_KEY: 'sk_sandbox_FAKE', SHATALE_MODE: '', SHATALE_API_URL: 'http://api.shatale.com' },
-      input: '',
-      encoding: 'utf8',
-      timeout: 10_000,
-    })
-    expect(r.status).toBe(1)
-  })
-
   test.fails('BUG-7: the quickstart resource names a package other than this one', () => {
     const name = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).name
     const source = readFileSync(resolve(root, 'src/index.ts'), 'utf8')

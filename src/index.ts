@@ -55,6 +55,15 @@ if (!ALLOWED_HOSTS.some(h => apiBaseUrl.hostname === h || apiBaseUrl.hostname.en
   console.error(`ERROR: Untrusted API URL: ${apiBaseUrl.hostname}. Only *.shatale.com and localhost are allowed.`)
   process.exit(1)
 }
+// Never send an API key over plaintext: require TLS unless the target is loopback.
+const isLoopback = apiBaseUrl.hostname === 'localhost' || apiBaseUrl.hostname === '127.0.0.1'
+if (apiKey && apiBaseUrl.protocol !== 'https:' && !(apiBaseUrl.protocol === 'http:' && isLoopback)) {
+  console.error(
+    `ERROR: SHATALE_API_URL (${apiBaseUrl.protocol}//${apiBaseUrl.host}) is not TLS. Refusing to send an API key ` +
+      'over plaintext: use https://, or http://localhost / http://127.0.0.1 for local development.',
+  )
+  process.exit(1)
+}
 const apiBase = apiBaseUrl.toString().replace(/\/$/, '')
 
 const isGuest = !apiKey
